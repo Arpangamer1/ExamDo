@@ -12,6 +12,9 @@ exports.handler = async (event, context) => {
     const { password } = JSON.parse(event.body);
     const expectedPassword = process.env.TEACHER_PASSWORD;
 
+    // Log lengths to Netlify function logs for debugging mismatch issues without exposing raw passwords
+    console.log(`[AUTH] Verification attempt: received length = ${password?.length || 0}, expected length = ${expectedPassword?.length || 0}`);
+
     if (!expectedPassword) {
       return {
         statusCode: 500,
