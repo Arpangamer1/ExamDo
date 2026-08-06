@@ -186,6 +186,24 @@ export default function ExamAttempt() {
     }));
   };
 
+  // MSQ: toggle an option in the selected set
+  const handleMsqToggle = (questionId, optIndex) => {
+    setAnswers((prev) => {
+      let current = prev[questionId] || '[]';
+      let arr = [];
+      try { arr = JSON.parse(current); } catch { arr = []; }
+      
+      if (arr.includes(optIndex)) {
+        arr = arr.filter(idx => idx !== optIndex);
+      } else {
+        arr.push(optIndex);
+        arr.sort((a, b) => a - b);
+      }
+      
+      return { ...prev, [questionId]: JSON.stringify(arr) };
+    });
+  };
+
   const getPublicUrl = (path) => {
     if (!path) return '';
     return supabase.storage.from('exam-images').getPublicUrl(path).data.publicUrl;
@@ -193,7 +211,18 @@ export default function ExamAttempt() {
 
   // Helper to count answered questions
   const getAnsweredCount = () => {
-    return Object.values(answers).filter(val => val !== '' && val !== undefined).length;
+    return Object.entries(answers).filter(([qId, val]) => {
+      if (val === '' || val === undefined) return false;
+      // For MSQ, check if the array has at least one selection
+      const question = questions.find(q => q.id === qId);
+      if (question?.question_type === 'msq') {
+        try {
+          const arr = JSON.parse(val);
+          return Array.isArray(arr) && arr.length > 0;
+        } catch { return false; }
+      }
+      return true;
+    }).length;
   };
 
   const handleSubmitExam = async () => {
@@ -210,15 +239,27 @@ export default function ExamAttempt() {
         calculatedTotalMarks += q.marks || 1;
 
         if (q.question_type === 'mcq') {
-          // Check if selected option text matches correct_answer
-          // option answer can be stored in correct_answer as string
+          // MCQ: compare single index
           if (String(studentAns) === String(q.correct_answer)) {
             calculatedScore += q.marks || 1;
           }
+        } else if (q.question_type === 'msq') {
+          // MSQ: compare arrays of selected indices
+          let correctArr = [];
+          let studentArr = [];
+          try { correctArr = JSON.parse(q.correct_answer); } catch { correctArr = []; }
+          try { studentArr = JSON.parse(studentAns); } catch { studentArr = []; }
+          
+          // Sort both for comparison
+          const sortedCorrect = [...correctArr].sort((a, b) => a - b);
+          const sortedStudent = [...studentArr].sort((a, b) => a - b);
+          
+          if (sortedCorrect.length === sortedStudent.length && 
+              sortedCorrect.every((val, idx) => val === sortedStudent[idx])) {
+            calculatedScore += q.marks || 1;
+          }
         } else {
-          // Text questions auto-graded as 0 or wait for review (no auto-grading is standard for text, but we can compare raw string matching if desired)
-          // For simplicity, text questions score is calculated as 0 initially or matched exactly (though text grading is usually teacher review)
-          // If we want exact match comparison:
+          // Text questions: exact match comparison (case insensitive)
           if (q.correct_answer && String(studentAns).trim().toLowerCase() === String(q.correct_answer).trim().toLowerCase()) {
             calculatedScore += q.marks || 1;
           }
@@ -474,7 +515,7 @@ export default function ExamAttempt() {
                     </div>
                   </div>
 
-                  {/* MCQ Options */}
+                  {/* MCQ Options — single select */}
                   {question.question_type === 'mcq' ? (
                     <div className="grid md:grid-cols-2 gap-4 mt-6">
                       {question.options?.map((opt, oIdx) => {
@@ -518,6 +559,64 @@ export default function ExamAttempt() {
                           </button>
                         );
                       })}
+                    </div>
+                  ) : question.question_type === 'msq' ? (
+                    /* MSQ Options — multi select with checkboxes */
+                    <div className="mt-6">
+                      <div className="flex items-center gap-2 mb-3">
+                        <span className="text-[10px] font-bold text-indigo-500 bg-indigo-50 px-2.5 py-1 rounded-full uppercase tracking-wider">
+                          Select all that apply
+                        </span>
+                      </div>
+                      <div className="grid md:grid-cols-2 gap-4">
+                        {question.options?.map((opt, oIdx) => {
+                          let selectedArr = [];
+                          try { selectedArr = JSON.parse(studentAnswer || '[]'); } catch { selectedArr = []; }
+                          const isSelected = selectedArr.includes(oIdx);
+                          const optHasImage = !!opt.image_path;
+
+                          return (
+                            <button
+                              key={oIdx}
+                              type="button"
+                              onClick={() => handleMsqToggle(question.id, oIdx)}
+                              className={`flex flex-col text-left p-4 rounded-2xl border transition-all duration-200 cursor-pointer ${
+                                isSelected
+                                  ? 'bg-violet-50/40 border-violet-500 shadow-md shadow-violet-100/30'
+                                  : 'bg-white border-slate-150 hover:bg-slate-50/50 hover:border-slate-350'
+                              }`}
+                            >
+                              <div className="flex items-start gap-3">
+                                <div
+                                  className={`w-5 h-5 rounded-md border-2 flex items-center justify-center flex-shrink-0 mt-0.5 transition-colors ${
+                                    isSelected ? 'border-violet-600 bg-violet-600' : 'border-slate-300'
+                                  }`}
+                                >
+                                  {isSelected && (
+                                    <svg className="w-3 h-3 text-white" viewBox="0 0 12 12" fill="none">
+                                      <path d="M2 6L5 9L10 3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                                    </svg>
+                                  )}
+                                </div>
+                                <span className="text-sm font-semibold text-slate-700 leading-tight">
+                                  {opt.text}
+                                </span>
+                              </div>
+
+                              {/* Option image if attached */}
+                              {optHasImage && (
+                                <div className="mt-3 w-full rounded-xl overflow-hidden border border-slate-100/50 p-1 bg-slate-50">
+                                  <img
+                                    src={getPublicUrl(opt.image_path)}
+                                    alt={`Option ${oIdx + 1}`}
+                                    className="w-full h-auto object-contain max-h-32 rounded-lg"
+                                  />
+                                </div>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
                   ) : (
                     /* Text input answers */

@@ -89,47 +89,42 @@ export default function StudentPanel() {
       console.error('Error searching exam:', error);
       
       if (import.meta.env.DEV) {
-        console.warn("Supabase unreachable. Setting up dev mock exam fallback.");
-        const mockExam = {
-          id: 'mock-exam-id-123',
-          exam_code: cleanCode,
-          title: 'Mock Geography & Science Quiz',
-          allow_multiple_attempts: true,
-          is_protected: false
-        };
-        sessionStorage.setItem(`exam_auth_${cleanCode}`, 'true');
+        console.warn("Supabase unreachable. Checking local session for teacher-created exam.");
         
-        const mockQuestions = [
-          {
-            id: 'mock-q-1',
-            exam_id: 'mock-exam-id-123',
-            question_type: 'mcq',
-            question_text: 'What is the capital of France?',
-            options: [
-              { text: 'London', image_path: '' },
-              { text: 'Paris', image_path: '' },
-              { text: 'Berlin', image_path: '' },
-              { text: 'Rome', image_path: '' }
-            ],
-            correct_answer: '1',
-            marks: 2,
-            order_index: 0
-          },
-          {
-            id: 'mock-q-2',
-            exam_id: 'mock-exam-id-123',
-            question_type: 'text',
-            question_text: 'Explain the process of Photosynthesis in brief.',
-            correct_answer: 'Photosynthesis',
-            marks: 3,
-            order_index: 1
-          }
-        ];
-        sessionStorage.setItem(`mock_questions_${cleanCode}`, JSON.stringify(mockQuestions));
-        sessionStorage.setItem(`mock_exam_${cleanCode}`, JSON.stringify(mockExam));
+        // First check if the teacher already created this exam locally
+        const cachedExam = sessionStorage.getItem(`mock_exam_${cleanCode}`);
+        const cachedQuestions = sessionStorage.getItem(`mock_questions_${cleanCode}`);
         
-        showToast('[DEV Mode] Loaded mock exam.', 'success');
-        navigate(`/student/exam/${cleanCode}`);
+        if (cachedExam && cachedQuestions) {
+          // Use the actual teacher-created exam from sessionStorage
+          sessionStorage.setItem(`exam_auth_${cleanCode}`, 'true');
+          showToast('[DEV Mode] Found local exam data.', 'success');
+          navigate(`/student/exam/${cleanCode}`);
+          return;
+        }
+
+        // Also scan teacher_exams list for a matching exam_code
+        const teacherExams = JSON.parse(sessionStorage.getItem('mock_teacher_exams') || '[]');
+        const foundExam = teacherExams.find(e => e.exam_code === cleanCode);
+        
+        if (foundExam) {
+          const publicExam = {
+            id: foundExam.id,
+            exam_code: foundExam.exam_code,
+            title: foundExam.title,
+            allow_multiple_attempts: foundExam.allow_multiple_attempts,
+            is_protected: !!foundExam.exam_password,
+            created_at: foundExam.created_at
+          };
+          sessionStorage.setItem(`mock_exam_${cleanCode}`, JSON.stringify(publicExam));
+          sessionStorage.setItem(`exam_auth_${cleanCode}`, 'true');
+          showToast('[DEV Mode] Found local exam data.', 'success');
+          navigate(`/student/exam/${cleanCode}`);
+          return;
+        }
+        
+        // No matching exam found at all
+        showToast('Exam not found. Make sure you created it first.', 'error');
         return;
       }
       

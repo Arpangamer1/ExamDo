@@ -1,19 +1,32 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { ToastProvider } from './context/ToastContext';
+import { Loader2 } from 'lucide-react';
 
-// Import Pages
-import LandingPage from './pages/LandingPage';
-import StudentLogin from './pages/StudentLogin';
-import StudentPanel from './pages/StudentPanel';
-import ExamAttempt from './pages/ExamAttempt';
-import ExamResult from './pages/ExamResult';
-import StudentResults from './pages/StudentResults';
-import StudentProgress from './pages/StudentProgress';
-import TeacherLogin from './pages/TeacherLogin';
-import TeacherPanel from './pages/TeacherPanel';
-import CreateExam from './pages/CreateExam';
-import ExamStats from './pages/ExamStats';
+// Lazy-loaded pages for code splitting (reduces initial bundle from 900KB)
+const LandingPage = lazy(() => import('./pages/LandingPage'));
+const StudentLogin = lazy(() => import('./pages/StudentLogin'));
+const StudentPanel = lazy(() => import('./pages/StudentPanel'));
+const ExamAttempt = lazy(() => import('./pages/ExamAttempt'));
+const ExamResult = lazy(() => import('./pages/ExamResult'));
+const StudentResults = lazy(() => import('./pages/StudentResults'));
+const StudentProgress = lazy(() => import('./pages/StudentProgress'));
+const TeacherLogin = lazy(() => import('./pages/TeacherLogin'));
+const TeacherPanel = lazy(() => import('./pages/TeacherPanel'));
+const CreateExam = lazy(() => import('./pages/CreateExam'));
+const ExamStats = lazy(() => import('./pages/ExamStats'));
+
+// Suspense fallback for lazy loaded pages
+function PageLoader() {
+  return (
+    <div className="flex-grow flex items-center justify-center min-h-[60vh]">
+      <div className="flex flex-col items-center gap-3">
+        <Loader2 className="w-8 h-8 text-indigo-500 animate-spin" />
+        <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Loading...</span>
+      </div>
+    </div>
+  );
+}
 
 // Route guards
 const StudentRoute = ({ children }) => {
@@ -37,83 +50,85 @@ function App() {
     <ToastProvider>
       <Router>
         <div className="min-h-screen bg-[#FAFAFA] flex flex-col selection:bg-indigo-100 selection:text-indigo-900">
-          <Routes>
-            {/* Public Routes */}
-            <Route path="/" element={<LandingPage />} />
-            <Route path="/student/login" element={<StudentLogin />} />
-            <Route path="/teacher/login" element={<TeacherLogin />} />
+          <Suspense fallback={<PageLoader />}>
+            <Routes>
+              {/* Public Routes */}
+              <Route path="/" element={<LandingPage />} />
+              <Route path="/student/login" element={<StudentLogin />} />
+              <Route path="/teacher/login" element={<TeacherLogin />} />
 
-            {/* Protected Student Routes */}
-            <Route
-              path="/student/panel"
-              element={
-                <StudentRoute>
-                  <StudentPanel />
-                </StudentRoute>
-              }
-            />
-            <Route
-              path="/student/exam/:examCode"
-              element={
-                <StudentRoute>
-                  <ExamAttempt />
-                </StudentRoute>
-              }
-            />
-            <Route
-              path="/student/exam/:examCode/result"
-              element={
-                <StudentRoute>
-                  <ExamResult />
-                </StudentRoute>
-              }
-            />
-            <Route
-              path="/student/results"
-              element={
-                <StudentRoute>
-                  <StudentResults />
-                </StudentRoute>
-              }
-            />
-            <Route
-              path="/student/progress"
-              element={
-                <StudentRoute>
-                  <StudentProgress />
-                </StudentRoute>
-              }
-            />
+              {/* Protected Student Routes */}
+              <Route
+                path="/student/panel"
+                element={
+                  <StudentRoute>
+                    <StudentPanel />
+                  </StudentRoute>
+                }
+              />
+              <Route
+                path="/student/exam/:examCode"
+                element={
+                  <StudentRoute>
+                    <ExamAttempt />
+                  </StudentRoute>
+                }
+              />
+              <Route
+                path="/student/exam/:examCode/result"
+                element={
+                  <StudentRoute>
+                    <ExamResult />
+                  </StudentRoute>
+                }
+              />
+              <Route
+                path="/student/results"
+                element={
+                  <StudentRoute>
+                    <StudentResults />
+                  </StudentRoute>
+                }
+              />
+              <Route
+                path="/student/progress"
+                element={
+                  <StudentRoute>
+                    <StudentProgress />
+                  </StudentRoute>
+                }
+              />
 
-            {/* Protected Teacher Routes */}
-            <Route
-              path="/teacher/panel"
-              element={
-                <TeacherRoute>
-                  <TeacherPanel />
-                </TeacherRoute>
-              }
-            />
-            <Route
-              path="/teacher/create-exam"
-              element={
-                <TeacherRoute>
-                  <CreateExam />
-                </TeacherRoute>
-              }
-            />
-            <Route
-              path="/teacher/exam/:examCode/stats"
-              element={
-                <TeacherRoute>
-                  <ExamStats />
-                </TeacherRoute>
-              }
-            />
+              {/* Protected Teacher Routes */}
+              <Route
+                path="/teacher/panel"
+                element={
+                  <TeacherRoute>
+                    <TeacherPanel />
+                  </TeacherRoute>
+                }
+              />
+              <Route
+                path="/teacher/create-exam"
+                element={
+                  <TeacherRoute>
+                    <CreateExam />
+                  </TeacherRoute>
+                }
+              />
+              <Route
+                path="/teacher/exam/:examCode/stats"
+                element={
+                  <TeacherRoute>
+                    <ExamStats />
+                  </TeacherRoute>
+                }
+              />
 
-            {/* Fallback */}
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+              {/* Fallback */}
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
         </div>
       </Router>
     </ToastProvider>

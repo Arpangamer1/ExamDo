@@ -12,5 +12,18 @@ if (!supabaseUrl || !supabaseAnonKey) {
 
 export const supabase = createClient(
   supabaseUrl || 'https://placeholder-project.supabase.co',
-  supabaseAnonKey || 'placeholder-anon-key'
+  supabaseAnonKey || 'placeholder-anon-key',
+  {
+    global: {
+      fetch: (url, options = {}) => {
+        return fetch(url, {
+          ...options,
+          signal: options.signal || AbortSignal.timeout(8000), // 8s timeout per request
+        })
+      },
+    },
+    db: {
+      schema: 'public',
+    },
+  }
 )
